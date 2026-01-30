@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Gerçekçi Çift Loto Makinesi</title>
+<style>
+body{background:#0b1020;color:white;font-family:Arial;text-align:center}
+button{padding:12px 26px;font-size:20px;border:none;border-radius:8px;cursor:pointer}
+
+.wrapper{display:flex;justify-content:center;gap:100px;margin-top:20px}
+
+/* makine standı */
+.machine{
+  width:260px;
+}
+.base{
+  width:200px;height:20px;margin:0 auto;
+  background:linear-gradient(#9ca3af,#374151);
+  border-radius:10px;
+  box-shadow:0 4px 10px rgba(0,0,0,.6);
+}
+
+/* küre */
+.scene{width:240px;height:240px;margin:auto;perspective:1000px}
+.glass{
+ width:100%;height:100%;border-radius:50%;position:relative;overflow:hidden;
+ background:
+   radial-gradient(circle at 30% 30%,rgba(255,255,255,.45),rgba(255,255,255,.08) 40%,rgba(0,0,0,.45));
+ box-shadow:
+   inset 0 0 40px rgba(255,255,255,.35),
+   inset 0 0 90px rgba(0,0,0,.9),
+   0 0 20px rgba(0,0,0,.7);
+}
+
+/* içerde dönen top bulutu */
+.cloud{
+ position:absolute;width:100%;height:100%;
+ transform-style:preserve-3d;
+ animation:spin 10s linear infinite;
+ animation-play-state:paused; /* başlangıçta duruyor */
+}
+@keyframes spin{
+ from{transform:rotateX(0) rotateY(0)}
+ to{transform:rotateX(360deg) rotateY(360deg)}
+}
+
+.ball{
+ position:absolute;width:26px;height:26px;border-radius:50%;
+ background:#f9fafb;color:#000;font-size:12px;
+ display:flex;align-items:center;justify-content:center;
+ box-shadow:0 0 8px rgba(0,0,0,.7);
+}
+.ball.euro{background:gold}
+
+/* seçilen top öne çıkar */
+.pick{
+ position:absolute;top:50%;left:50%;
+ width:80px;height:80px;border-radius:50%;
+ background:white;color:black;font-size:28px;font-weight:bold;
+ display:flex;align-items:center;justify-content:center;
+ transform:translate(-50%,-50%) scale(0);
+ transition:.5s;
+ box-shadow:0 0 25px rgba(255,255,255,.9);
+}
+.pick.show{transform:translate(-50%,-50%) scale(1.5)}
+.pick.euro{background:gold}
+
+.result{margin-top:10px}
+.rball{display:inline-flex;width:48px;height:48px;border-radius:50%;
+align-items:center;justify-content:center;margin:4px;background:#374151}
+.rball.euro{background:gold;color:black}
+</style>
+</head>
+<body>
+
+<h1>Eurojackpot Makine Simülasyonu</h1>
+<button onclick="start()">Start</button>
+
+<div class="wrapper">
+
+<div class="machine">
+<h3>Ana Makine (1–50)</h3>
+<div class="scene">
+  <div class="glass">
+    <div class="cloud" id="c1"></div>
+    <div class="pick" id="p1">?</div>
+  </div>
+</div>
+<div class="base"></div>
+<div id="r1" class="result"></div>
+</div>
+
+<div class="machine">
+<h3>Euro Makine (1–12)</h3>
+<div class="scene">
+  <div class="glass">
+    <div class="cloud" id="c2"></div>
+    <div class="pick euro" id="p2">?</div>
+  </div>
+</div>
+<div class="base"></div>
+<div id="r2" class="result"></div>
+</div>
+
+</div>
+
+<script>
+function r(max){return Math.floor(Math.random()*max)+1}
+function unique(c,m){let a=[];while(a.length<c){let n=r(m);if(!a.includes(n))a.push(n)}return a}
+
+function beep(){
+ const c=new (window.AudioContext||window.webkitAudioContext)()
+ const o=c.createOscillator();o.frequency.value=850;o.connect(c.destination)
+ o.start();setTimeout(()=>o.stop(),120)
+}
+
+function fillCloud(el,count,max,isEuro){
+ el.innerHTML=''
+ for(let i=0;i<count;i++){
+  const b=document.createElement('div')
+  b.className='ball'+(isEuro?' euro':'')
+  b.textContent=r(max)
+
+  const a=Math.random()*Math.PI*2
+  const rad=90
+  const x=Math.cos(a)*rad
+  const y=Math.sin(a)*rad
+  const z=(Math.random()*140-70)
+
+  b.style.transform=`translate3d(${x}px,${y}px,${z}px)`
+  el.appendChild(b)
+ }
+}
+
+function setSpeed(cloud,sec){
+ cloud.style.animationDuration=sec+'s'
+ cloud.style.animationPlayState='running'
+}
+
+function stopSpin(cloud){
+ cloud.style.animationPlayState='paused'
+}
+
+function spinPick(pick,max,time,done){
+ let t=0
+ const id=setInterval(()=>{
+  pick.textContent=r(max)
+  pick.classList.remove('show')
+  t+=80
+  if(t>=time){clearInterval(id);done()}
+ },80)
+}
+
+function reveal(num,pick,container,isEuro,next){
+ pick.textContent=num
+ pick.classList.add('show')
+ beep()
+ const e=document.createElement('div')
+ e.className='rball'+(isEuro?' euro':'')
+ e.textContent=num
+ container.appendChild(e)
+ setTimeout(()=>{pick.classList.remove('show');next()},1200)
+}
+
+function start(){
+ const main=unique(5,50)
+ const euro=unique(2,12)
+
+ const c1=document.getElementById('c1')
+ const c2=document.getElementById('c2')
+
+ fillCloud(c1,45,50,false)
+ fillCloud(c2,25,12,true)
+
+ document.getElementById('r1').innerHTML=''
+ document.getElementById('r2').innerHTML=''
+
+ stopSpin(c1)
+ stopSpin(c2)
+
+ let i=0
+
+ // 1. sadece ana küre başlar
+ function drawMain(){
+  if(i>=5){
+    stopSpin(c1)              // ana küre durur
+    setTimeout(()=>drawEuro(0),800) // sonra euro küre başlasın
+    return
+  }
+
+  setSpeed(c1,1.5)            // hava verildi, çok hızlı dön
+  spinPick(document.getElementById('p1'),50,2200,()=>{
+    setSpeed(c1,4)            // biraz yavaşlat ama dönsün
+    reveal(main[i],document.getElementById('p1'),
+      document.getElementById('r1'),false,
+      ()=>{i++;setTimeout(drawMain,800)}
+    )
+  })
+ }
+
+ // 2. ana bitince euro küre çalışır
+ function drawEuro(j){
+  if(j>=2){ stopSpin(c2); return }
+
+  setSpeed(c2,1.2)            // euro küre hızlanır
+  spinPick(document.getElementById('p2'),12,3000,()=>{
+    setSpeed(c2,4.5)
+    reveal(euro[j],document.getElementById('p2'),
+      document.getElementById('r2'),true,
+      ()=>setTimeout(()=>drawEuro(j+1),1200)
+    )
+  })
+ }
+
+ drawMain() // Start ile sadece ilk küre başlar
+}
+</script>
+</body>
+</html>
